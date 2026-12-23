@@ -24,7 +24,9 @@ let package = Package(
             ]
         ),
         // The window: SwiftUI on top of MicroKit. It talks to the running daemon over its socket.
-        .target(name: "MicroUI", dependencies: ["MicroKit"]),
+        // The pictures of the pad go inside the program: MicroBridge.app holds nothing but the binary.
+        .target(name: "MicroUI", dependencies: ["MicroKit"],
+                resources: ["pad", "pad-lights", "key", "key-light", "cap"].map { .embedInCode("Pictures/\($0).avif") }),
         .executableTarget(name: "micro", dependencies: ["MicroKit", "MicroUI"]),
         .testTarget(name: "PadWireTests", dependencies: ["PadWire"]),
         .testTarget(name: "MicroKitTests", dependencies: ["MicroKit"]),

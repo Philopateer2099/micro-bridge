@@ -22,7 +22,7 @@ You need a Swift 6 toolchain. The Command Line Tools are enough; Xcode is not ne
 swift build
 scripts/test               # every test; plain `swift test` works when Xcode is installed
 scripts/micro app --demo   # the window with made-up sessions; it writes nothing
-.build/debug/micro snapshot /tmp/shots   # every screen of the window as a PNG file
+.build/debug/micro snapshot /tmp/shots   # every screen as a PNG file; --scale 2 is sharper
 ```
 
 To try a change on a real pad, `scripts/install` builds the app into `~/Applications` and

@@ -162,24 +162,24 @@ struct KeycapDialog: View {
             VStack(spacing: 8) {
                 Group {
                     if case let .symbol(symbol) = model.face(ofCommand: name) {
-                        Image(systemName: symbol).font(.system(size: 15)).foregroundStyle(Color.white.opacity(0.92))
+                        Image(systemName: symbol).font(.system(size: 15)).foregroundStyle(.primary)
                     } else {
                         // A command with no picture of its own: a bare cap.
-                        Circle().strokeBorder(Color.white.opacity(0.22), lineWidth: 1.2).frame(width: 13, height: 13)
+                        Circle().strokeBorder(Color.primary.opacity(0.22), lineWidth: 1.2).frame(width: 13, height: 13)
                     }
                 }
                 .frame(height: 18)
                 Text(name)
                     .font(.system(size: 10.5, weight: .medium, design: .monospaced))
-                    .foregroundStyle(Color.white.opacity(0.9))
+                    .foregroundStyle(.primary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                     .padding(.horizontal, 5)
             }
             .frame(maxWidth: .infinity)
             .frame(height: 70)
-            .background(shape.fill(chosen ? PadColors.keyChosen : PadColors.key))
-            .overlay(shape.strokeBorder(chosen ? Color.white.opacity(0.85) : PadColors.keyEdge, lineWidth: chosen ? 1.5 : 1))
+            .background(shape.fill(chosen ? Theme.chosen : Theme.card))
+            .overlay(shape.strokeBorder(chosen ? Color.primary.opacity(0.85) : Theme.line, lineWidth: chosen ? 1.5 : 1))
             .contentShape(shape)
         }
         .buttonStyle(.plain)

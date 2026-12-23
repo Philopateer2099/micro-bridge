@@ -86,7 +86,8 @@ Built from 2026-11-10 to 2026-11-22 against a real Codex Micro on firmware v0.6.
   text, shell commands, links, buttons on screen, scrolling and more, on press, release, double
   tap or hold, per app. It is picked up within a second of saving.
 - The MicroBridge window shows the pad and its sessions, and edits keys, commands, lights and
-  behavior without touching the file by hand. Its Setup screen checks the permissions, the hooks
+  behavior without touching the file by hand. The pad in it is a realistic picture, lit in the
+  colors of your sessions. Its Setup screen checks the permissions, the hooks
   and the pad.
 - Colors per state, brightness, dimming when idle, and a low-battery warning.
 

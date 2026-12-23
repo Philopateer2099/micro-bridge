@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/microbridge.png" width="720" alt="A drawing of the Codex Micro with its six top keys lit in five colors, next to the words: Your Codex Micro, wired to Claude Code.">
+  <img src="docs/images/microbridge.png" width="720" alt="The Codex Micro, white, with its six top keys lit in five colors, next to the words: Your Codex Micro, wired to Claude Code.">
 </p>
 
 <h1 align="center">MicroBridge</h1>
@@ -77,7 +77,7 @@ command or something to open, on press, release, double tap or hold:
 
 ## The window
 
-![The MicroBridge window: the pad's six Agent Keys and the session on each one](docs/images/window-pad.png)
+![The MicroBridge window: the pad as it looks right now, its six Agent Keys lit by session](docs/images/window-pad.png)
 
 Open MicroBridge from `~/Applications` to see the session on each key, rebind any control,
 change the lights and check the setup. The sessions in the pictures are made up.

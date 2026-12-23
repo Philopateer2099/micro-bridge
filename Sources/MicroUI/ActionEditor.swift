@@ -450,7 +450,7 @@ struct CommandsTab: View {
             state.command = name
         } label: {
             HStack(spacing: 9) {
-                CommandCap(face: model.face(ofCommand: name), unit: 28)
+                CommandCap(face: model.face(ofCommand: name), width: 32)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(title).lineLimit(1)
                     if title != name {

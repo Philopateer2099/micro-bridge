@@ -151,7 +151,7 @@ case nil where getppid() == 1:
 case "snapshot":
     // Development: draws every screen of the window into a folder of PNG files, with made-up
     // sessions, or with `--live` as the bridge and the config file are right now.
-    // `--size 900x620` draws the window at another size.
+    // `--size 900x620` draws the window at another size. `--scale 2` draws it at double sharpness.
     let live = args.contains("--live")
     args.removeAll { $0 == "--live" }
     var size: CGSize?
@@ -161,9 +161,15 @@ case "snapshot":
         size = CGSize(width: parts[0], height: parts[1])
         args.removeSubrange(at ... at + 1)
     }
+    var scale = 1.0
+    if let at = args.firstIndex(of: "--scale"), args.indices.contains(at + 1) {
+        guard let times = Double(args[at + 1]), (1 ... 4).contains(times) else { fail(usage) }
+        scale = times
+        args.removeSubrange(at ... at + 1)
+    }
     guard args.count == 2 else { fail(usage) }
     do {
-        try MicroApp.snapshot(to: args[1], live: live, size: size)
+        try MicroApp.snapshot(to: args[1], live: live, size: size, scale: scale)
     } catch {
         fail("\(error)")
     }
