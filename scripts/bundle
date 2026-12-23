@@ -55,19 +55,14 @@ cat > "$app/Contents/Library/LaunchAgents/local.micro-bridge.plist" <<'PLIST'
 </dict>
 </plist>
 PLIST
-# The icon is drawn by the app itself. A Mac that cannot draw it (no display session) gets the
-# plain icon and everything else still works.
+# The icon: one picture for each size in icon/, named by its pixels. 16 and 32 are drawings of their own.
 icons=$(mktemp -d)/AppIcon.iconset
-mkdir -p "$icons"
-if .build/release/micro icon "$icons/icon_512x512@2x.png" 2>/dev/null; then
-	for size in 16 32 128 256 512; do
-		sips -z "$size" "$size" "$icons/icon_512x512@2x.png" --out "$icons/icon_${size}x${size}.png" >/dev/null
-		[ "$size" = 512 ] || sips -z "$((size * 2))" "$((size * 2))" "$icons/icon_512x512@2x.png" \
-			--out "$icons/icon_${size}x${size}@2x.png" >/dev/null
-	done
-	mkdir -p "$app/Contents/Resources"
-	iconutil -c icns "$icons" -o "$app/Contents/Resources/AppIcon.icns" 2>/dev/null || rm -rf "$app/Contents/Resources"
-fi
+mkdir -p "$icons" "$app/Contents/Resources"
+for size in 16 32 128 256 512; do
+	cp "icon/$size.png" "$icons/icon_${size}x${size}.png"
+	cp "icon/$((size * 2)).png" "$icons/icon_${size}x${size}@2x.png"
+done
+iconutil -c icns "$icons" -o "$app/Contents/Resources/AppIcon.icns"
 rm -rf "$(dirname "$icons")"
 # MicroBridge Helper (D-027), carried inside the app; scripts/helper copies it out as root.
 helper="$app/Contents/Library/Helpers/MicroBridge Helper.app"
@@ -89,7 +84,6 @@ cat > "$helper/Contents/Info.plist" <<PLIST
 </dict>
 </plist>
 PLIST
-mkdir -p "$app/Contents/Resources"
 cp scripts/helper "$app/Contents/Resources/helper"
 # A stable identity (scripts/make-cert) keeps the Input Monitoring grant across rebuilds.
 # The helper is signed first: the app's signature covers it.

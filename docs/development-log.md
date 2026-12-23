@@ -880,6 +880,18 @@ button for the start (D-025).
   a row. The installed bridge is still the build of 547dda4; the bridge itself does the same
   as before.
 
+### A new icon: six lit keys in a white case (2026-12-23 23:47 UTC)
+
+- The icon is now a set of picture files in `icon/`, one for each size, in place of a drawing the
+  app made of itself while it was built. 16 and 32 pixels are drawings of their own (D-073).
+- The mark beside the app's name in the window is the same six keys. The pictures of the window in
+  the README were taken again.
+- Checked: all 356 tests, the icon macOS reads from the built app at every size, and every screen
+  in the dark and the light.
+- The owner chose this icon and the white pad, and said to install them. The bridge started again
+  with Input Monitoring and Accessibility as they were: the certificate is the same. No pad was
+  plugged in then, so the keys were not tried.
+
 ### The window shows a picture of the pad (2026-12-23 22:40 UTC), built, not installed
 
 The website got a realistic picture of the pad, made from our own 3D model. The owner saw it and

@@ -174,15 +174,6 @@ case "snapshot":
         fail("\(error)")
     }
 
-case "icon":
-    // The app's icon as a PNG file. scripts/bundle makes the bundle's icon from it.
-    guard args.count == 2 else { fail(usage) }
-    do {
-        try MicroApp.writeIcon(to: args[1])
-    } catch {
-        fail("\(error)")
-    }
-
 case "list":
     let pads = Pad.find()
     if pads.isEmpty { fail(PadError.notFound.description) }

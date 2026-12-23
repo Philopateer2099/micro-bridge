@@ -552,3 +552,11 @@ Why: The owner asked for the new pad everywhere after seeing it on the website. 
 Consequence: A change to how the pad looks starts in the website's repository: tools/pad/app.py writes the pictures and PadMap.swift. The pad is 256 points wide, and its keys are a little smaller than the diagram's. The window no longer looks like the Codex app's diagram. The app's icon is still the old one until the owner picks a new one.
 Rejected: One picture for each color: the colors are the user's to change. Drawing the pad with SwiftUI shapes: that was tried on 2026-11-19 and does not look real. A resource bundle beside the binary: scripts/bundle and scripts/install would both have to carry it.
 By: claude
+
+## D-073 (2026-12-23): The app's icon is six lit keys in a white case, and its small sizes are drawings of their own
+
+Decision: The icon shows only the six Agent Keys, lit, in a white case. It is a picture from the same 3D model as the pad in the window (D-072). icon/ holds one PNG file for each size, and scripts/bundle packs them. The files for 16 and 32 pixels are drawn on their own, with every edge on a pixel. The window's Dock icon is the file in the app. The mark beside the app's name in the window is the same six keys, drawn with shapes. The owner chose this look on 2026-12-23, from three.
+Why: The old icon had 15 small parts, which ran together at 32 pixels, and the site's icon showed six squares. One idea for both makes them look like one product. White is the case of the real pad and of the picture in the window.
+Consequence: A new icon means new files in icon/, not new code. The app no longer draws its icon, so the micro icon command is gone, and a Mac without a display session now gets the icon too. A window started from .build/debug has the plain Dock icon. There is no menu bar icon to change: the app has none. macOS 27 draws a thin light rim around the 16 and 32 pixel sizes, as it did with the old icon; only Apple's newer icon format, made with Icon Composer, avoids that. The website's tab icon and touch icon change in its own repository.
+Rejected: The two other looks shown to the owner: a dark case, and a white case on a dark tile. Shrinking the big picture to 16 and 32 pixels: the keys blur. Drawing the icon with SwiftUI shapes, as before: it does not match the pad in the window.
+By: claude

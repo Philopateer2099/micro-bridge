@@ -16,7 +16,9 @@ public enum MicroApp {
         app.delegate = delegate
         // The bundle is a background app for the daemon's sake; the window asks for a Dock icon.
         app.setActivationPolicy(.regular)
-        app.applicationIconImage = icon(side: 256)
+        if let file = Bundle.main.url(forResource: "AppIcon", withExtension: "icns") {
+            app.applicationIconImage = NSImage(contentsOf: file)
+        }
         app.mainMenu = delegate.menu()
         app.run()
         exit(0)
@@ -105,22 +107,6 @@ public enum MicroApp {
         let stopped = BridgeModel(demo: true)
         stopped.showStopped()
         try write("setup-stopped", dark: true, screen(.setup, model: stopped))
-        try writeIcon(to: directory + "/icon.png", side: 512)
-        print("icon.png")
-    }
-
-    /// The app's icon as a PNG file, for the bundle.
-    @MainActor public static func writeIcon(to path: String, side: CGFloat = 1024) throws {
-        let image = icon(side: side)
-        guard let tiff = image.tiffRepresentation, let bitmap = NSBitmapImageRep(data: tiff),
-              let png = bitmap.representation(using: .png, properties: [:]) else { return }
-        try png.write(to: URL(fileURLWithPath: path))
-    }
-
-    @MainActor static func icon(side: CGFloat) -> NSImage {
-        let renderer = ImageRenderer(content: AppIcon(side: side))
-        renderer.scale = 1
-        return renderer.nsImage ?? NSImage(size: NSSize(width: side, height: side))
     }
 }
 
@@ -129,24 +115,6 @@ public enum MicroApp {
 private final class SnapshotWindow: NSWindow {
     var sharpness: CGFloat = 1
     override var backingScaleFactor: CGFloat { sharpness }
-}
-
-/// The pad from above with its lights on, over a dark tile.
-struct AppIcon: View {
-    var side: CGFloat
-
-    var body: some View {
-        let tile = side * 0.82
-        ZStack {
-            RoundedRectangle(cornerRadius: tile * 0.225, style: .continuous)
-                .fill(LinearGradient(colors: [Color(rgb: 0x2A2D33), Color(rgb: 0x0B0C0E)], startPoint: .top, endPoint: .bottom))
-            RoundedRectangle(cornerRadius: tile * 0.225, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.14), lineWidth: max(1, side / 256))
-            PadMark(side: tile * 0.74).shadow(color: Color.white.opacity(0.28), radius: tile * 0.06)
-        }
-        .frame(width: tile, height: tile)
-        .frame(width: side, height: side)
-    }
 }
 
 @MainActor
