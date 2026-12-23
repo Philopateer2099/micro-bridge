@@ -37,6 +37,13 @@ extension Color {
                   blue: Double(rgb & 0xFF) / 255)
     }
 
+    /// Dark enough that white reads better on it than black.
+    var isDeep: Bool {
+        guard let rgb else { return false }
+        func part(_ shift: UInt32) -> Double { pow(Double((rgb >> shift) & 0xFF) / 255, 2.2) }
+        return 0.2126 * part(16) + 0.7152 * part(8) + 0.0722 * part(0) < 0.25
+    }
+
     /// 0xRRGGBB in sRGB, or nil for a color that has no such form.
     var rgb: UInt32? {
         guard let color = NSColor(self).usingColorSpace(.sRGB) else { return nil }
@@ -52,9 +59,8 @@ enum KeyFace: Equatable {
     case blank
 }
 
-/// The pad from above, as a plan of its controls: dark keys with a picture, grey Agent Keys with
-/// a dot of light, the dial top left, the stick top right, the layer button bottom left. It is
-/// dark in a light window too.
+/// The pad from above: a picture of it with its lights off, and over that what each lamp adds, in
+/// the color the session has. The same in a light and a dark window.
 struct PadDrawing: View {
     var slots: [AgentStatus]
     var pulsing: Set<Int> = []
@@ -69,14 +75,14 @@ struct PadDrawing: View {
     /// nothing to a screen reader, and its stock name ("Close" for a cross) says the wrong thing.
     var names: [String: String] = [:]
     var selection: PadControl?
-    /// False where the drawing shows the layout and not what the pad is doing: the Agent Keys are
-    /// then all drawn as plain grey caps.
+    /// False where the drawing shows the layout and not what the pad is doing: the lights are then
+    /// all off, and nothing is said about them.
     var showsLights = true
-    /// The side of one key.
-    var unit: CGFloat = 50
+    /// The width of the pad's case.
+    var width: CGFloat = 256
     var tapped: (PadControl, Int?) -> Void = { _, _ in }
 
-    private var gap: CGFloat { unit * 0.075 }
+    private var height: CGFloat { width * PadMap.padShape }
 
     /// One place on the pad.
     enum Spot: Equatable {
@@ -86,7 +92,7 @@ struct PadDrawing: View {
         case key(String, wide: Int)
     }
 
-    /// The pad as it is built, row by row from the top.
+    /// The pad as it is built, row by row from the top. The controls are read out in this order.
     static let rows: [[Spot]] = [
         [.dial, .agent(0), .agent(1), .stick],
         [.agent(2), .agent(3), .agent(4), .agent(5)],
@@ -94,60 +100,118 @@ struct PadDrawing: View {
         [.layerButton, .key("WIDE", wide: 2), .key("ACT12", wide: 1)],
     ]
 
+    /// Where a control is in the picture, as parts of its width and height.
+    static func place(_ spot: Spot) -> CGRect {
+        switch spot {
+        case .dial: PadMap.dial
+        case .stick: PadMap.stick
+        case .layerButton: PadMap.layerButton
+        case let .agent(slot): PadMap.agents[slot]
+        case let .key(name, _): PadMap.keys[name] ?? .zero
+        }
+    }
+
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: unit * 0.24, style: .continuous)
-        VStack(spacing: gap) {
-            ForEach(0 ..< Self.rows.count, id: \.self) { row in
-                HStack(spacing: gap) {
-                    ForEach(0 ..< Self.rows[row].count, id: \.self) { column in
-                        spot(Self.rows[row][column])
-                    }
-                }
+        ZStack(alignment: .topLeading) {
+            PadPictures.pad.resizable().interpolation(.high).frame(width: width, height: height)
+                .shadow(color: .black.opacity(0.28), radius: width * 0.03, y: width * 0.02)
+                .accessibilityHidden(true)
+            if showsLights {
+                ForEach(0 ..< PadMap.lights.count, id: \.self) { lamp($0) }
+            }
+            ForEach(Self.rows.flatMap { $0 }.indices, id: \.self) { index in
+                let spot = Self.rows.flatMap { $0 }[index]
+                control(spot).offset(x: Self.place(spot).minX * width, y: Self.place(spot).minY * height)
             }
         }
-        .padding(unit * 0.19)
-        .background(shape.fill(PadColors.body).shadow(color: Color.white.opacity(0.07), radius: unit * 0.7))
-        .overlay(shape.strokeBorder(PadColors.edge, lineWidth: 1))
+        .frame(width: width, height: height, alignment: .topLeading)
+    }
+
+    private func size(_ spot: Spot) -> CGSize {
+        CGSize(width: Self.place(spot).width * width, height: Self.place(spot).height * height)
+    }
+
+    // MARK: The lights
+
+    @ViewBuilder private func lamp(_ slot: Int) -> some View {
+        let status = slots.indices.contains(slot) ? slots[slot] : .off
+        if status != .off {
+            let place = PadMap.lights[slot]
+            Lamp(light: color(status), color: PadPictures.padLights[slot].color, white: PadPictures.padLights[slot].white)
+                .opacity(dim.contains(slot) ? 0.3 : 1)
+                .modifier(Breathing(on: pulsing.contains(slot)))
+                .frame(width: place.width * width, height: place.height * height)
+                .offset(x: place.minX * width, y: place.minY * height)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
     }
 
     // MARK: The controls
 
-    @ViewBuilder private func spot(_ spot: Spot) -> some View {
+    @ViewBuilder private func control(_ spot: Spot) -> some View {
         switch spot {
-        case .dial: dial
-        case .stick: stick
+        case .dial: plain(spot, .dial, Circle())
+        case .stick: plain(spot, .stick, RoundedRectangle(cornerRadius: width * 0.03, style: .continuous))
         case .layerButton: layerButton
         case let .agent(slot): agent(slot)
-        case let .key(name, wide): key(name, width: unit * CGFloat(wide) + gap * CGFloat(wide - 1))
+        case let .key(name, _): key(spot, name)
         }
     }
+
+    private var cap: RoundedRectangle { RoundedRectangle(cornerRadius: width * 0.036, style: .continuous) }
 
     private func agent(_ slot: Int) -> some View {
         let status = slots.indices.contains(slot) ? slots[slot] : .off
         let says = showsLights
             ? "Agent Key \(slot + 1): \(status.label)" + (pinned.contains(slot) ? ", pinned" : "") + (dim.contains(slot) ? ", closed" : "")
             : "Agent Key \(slot + 1)"
+        let size = size(.agent(slot))
         return Button {
             tapped(.agents, slot)
         } label: {
-            AgentCap(light: status == .off ? nil : color(status).opacity(dim.contains(slot) ? 0.3 : 1),
-                     label: "\(slot + 1)", pulsing: pulsing.contains(slot),
-                     pinned: pinned.contains(slot), plain: !showsLights, unit: unit)
-                .overlay(ring(RoundedRectangle(cornerRadius: unit * 0.22, style: .continuous), on: selection == .agents))
+            ZStack {
+                Text("\(slot + 1)")
+                    .font(.system(size: width * 0.037, weight: .bold, design: .rounded))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                if pinned.contains(slot) {
+                    Image(systemName: "pin.fill")
+                        .font(.system(size: width * 0.03, weight: .semibold))
+                        .rotationEffect(.degrees(45))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                }
+            }
+            .foregroundStyle(ink(slot, status))
+            .padding(.horizontal, size.width * 0.19)
+            .padding(.top, size.height * 0.1)
+            .frame(width: size.width, height: size.height)
+            .overlay(ring(cap, on: selection == .agents))
+            .contentShape(cap)
         }
         .buttonStyle(.plain)
         .help(says)
         .accessibilityLabel(says)
     }
 
-    private func key(_ name: String, width: CGFloat? = nil) -> some View {
+    /// White on a deep color, black on a light one, and black while the light goes up and down or is dim.
+    private func ink(_ slot: Int, _ status: AgentStatus) -> Color {
+        let steady = showsLights && status != .off && !pulsing.contains(slot) && !dim.contains(slot)
+        return steady && color(status).isDeep ? .white : .black.opacity(0.75)
+    }
+
+    private func key(_ spot: Spot, _ name: String) -> some View {
         let title = PadControl.key(name).title
         let says = names[name].map { "\(title): \($0)" } ?? title
+        let size = size(spot), place = Self.place(spot), middle = PadMap.faces[name] ?? .zero
         return Button {
             tapped(.key(name), nil)
         } label: {
-            CommandCap(face: faces[name] ?? .blank, unit: unit, width: width)
-                .overlay(ring(RoundedRectangle(cornerRadius: unit * 0.22, style: .continuous), on: selection == .key(name)))
+            FaceMark(face: faces[name] ?? .blank, size: width * 0.062)
+                .frame(maxWidth: size.width * 0.8)
+                .position(x: (middle.x - place.minX) * width, y: (middle.y - place.minY) * height)
+                .frame(width: size.width, height: size.height)
+                .overlay(ring(cap, on: selection == .key(name)))
+                .contentShape(cap)
         }
         .buttonStyle(.plain)
         .help(says)
@@ -156,168 +220,152 @@ struct PadDrawing: View {
 
     /// The line around the control that is being set up, a little outside it.
     private func ring(_ shape: some InsettableShape, on: Bool) -> some View {
-        shape.inset(by: -unit * 0.05).strokeBorder(Color.accentColor, lineWidth: max(2, unit * 0.045)).opacity(on ? 1 : 0)
+        shape.inset(by: -width * 0.006).strokeBorder(Color.accentColor, lineWidth: max(2, width * 0.01)).opacity(on ? 1 : 0)
     }
 
-    /// A flat knob, one half in shade.
-    private var dial: some View {
-        Button {
-            tapped(.dial, nil)
-        } label: {
-            ZStack {
-                Circle().fill(PadColors.dial)
-                Circle().trim(from: 0, to: 0.5).fill(PadColors.dialShade).rotationEffect(.degrees(135))
-            }
-            .padding(unit * 0.04)
-            .frame(width: unit, height: unit)
-            .overlay(ring(Circle(), on: selection == .dial))
-            .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .help("Dial")
-        .accessibilityLabel("Dial")
-    }
-
-    /// A black cap in a square well.
-    private var stick: some View {
-        let well = RoundedRectangle(cornerRadius: unit * 0.17, style: .continuous)
+    /// The dial or the stick: the picture shows it, this takes the click.
+    private func plain(_ spot: Spot, _ control: PadControl, _ shape: some InsettableShape) -> some View {
+        let size = size(spot)
         return Button {
-            tapped(.stick, nil)
+            tapped(control, nil)
         } label: {
-            ZStack {
-                well.fill(PadColors.well)
-                well.strokeBorder(PadColors.keyEdge, lineWidth: 1)
-                Circle().fill(Color(rgb: 0x0E0E10)).padding(unit * 0.18)
-            }
-            .frame(width: unit, height: unit)
-            .overlay(ring(RoundedRectangle(cornerRadius: unit * 0.22, style: .continuous), on: selection == .stick))
-            .contentShape(Rectangle())
+            Color.clear.frame(width: size.width, height: size.height)
+                .overlay(ring(shape, on: selection == control))
+                .contentShape(shape)
         }
         .buttonStyle(.plain)
-        .help("Stick")
-        .accessibilityLabel("Stick")
+        .help(control.title)
+        .accessibilityLabel(control.title)
     }
 
-    /// The round button that changes the layer, with the three channel lights beside it. The bridge
-    /// reads it and binds nothing to it.
+    /// The round button that changes the layer. The bridge reads it and binds nothing to it.
     private var layerButton: some View {
-        HStack(spacing: unit * 0.1) {
-            VStack(spacing: unit * 0.07) {
-                ForEach([UInt32(0xABBCF6), 0x85868C, 0xB6B886], id: \.self) { rgb in
-                    Circle().fill(Color(rgb: rgb)).frame(width: unit * 0.075, height: unit * 0.075)
-                }
-            }
-            Circle().fill(PadColors.key).frame(width: unit * 0.62, height: unit * 0.62)
-        }
-        .frame(width: unit, height: unit)
-        .help("The layer button. MicroBridge works on layer 1.")
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("The layer button. MicroBridge works on layer 1.")
+        let size = size(.layerButton)
+        return Color.clear.frame(width: size.width, height: size.height).contentShape(Circle())
+            .help("The layer button. MicroBridge works on layer 1.")
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("The layer button. MicroBridge works on layer 1.")
     }
 }
 
-/// The colors of the plan of the pad. They are the same in a light and a dark window.
-enum PadColors {
-    static let body = Color(rgb: 0x17191E)
-    static let edge = Color(rgb: 0x2E3038)
-    static let key = Color(rgb: 0x202126)
-    static let keyEdge = Color(rgb: 0x34363F)
-    /// The keycap that is picked in the keycap dialog.
-    static let keyChosen = Color(rgb: 0x434246)
-    static let well = Color(rgb: 0x25262C)
-    static let dial = Color(rgb: 0x3B3B44)
-    static let dialShade = Color(rgb: 0x282831)
-    /// An Agent Key with its light on, and with it off.
-    static let cap = Color(rgb: 0x8B8B8D)
-    static let capOff = Color(rgb: 0x383A42)
+/// The pictures of the pad, cut from a 3D model of it (tools/pad in the micro-bridge-site repository).
+@MainActor enum PadPictures {
+    /// What a lamp adds to a dark key: where its color goes, and where it is so bright that it is white.
+    struct Light {
+        var color: Image
+        var white: Image
+    }
+
+    /// The picture files inside the program.
+    enum File {
+        case pad, padLights, key, keyLight, cap
+
+        var bytes: [UInt8] {
+            switch self {
+            case .pad: PackageResources.pad_avif
+            case .padLights: PackageResources.pad_lights_avif
+            case .key: PackageResources.key_avif
+            case .keyLight: PackageResources.key_light_avif
+            case .cap: PackageResources.cap_avif
+            }
+        }
+    }
+
+    static let pad = image(.pad)
+    static let key = image(.key)
+    static let cap = image(.cap)
+    static let padLights = lights(.padLights, count: 6)
+    static let keyLight = lights(.keyLight, count: 1)[0]
+
+    private static func decode(_ file: File) -> CGImage? {
+        CGImageSourceCreateWithData(Data(file.bytes) as CFData, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }
+    }
+
+    /// Height over width, or nil when the picture cannot be read.
+    static func shape(of file: File) -> CGFloat? {
+        decode(file).map { CGFloat($0.height) / CGFloat($0.width) }
+    }
+
+    private static func image(_ file: File) -> Image {
+        decode(file).map { Image(decorative: $0, scale: 1) } ?? Image(nsImage: NSImage())
+    }
+
+    /// One picture holds every lamp: the colors in the first row, the white in the second.
+    private static func lights(_ file: File, count: Int) -> [Light] {
+        let sheet = decode(file)
+        func cell(_ column: Int, _ row: Int) -> Image {
+            guard let sheet else { return Image(nsImage: NSImage()) }
+            let width = sheet.width / count, height = sheet.height / 2
+            return sheet.cropping(to: CGRect(x: column * width, y: row * height, width: width, height: height))
+                .map { Image(decorative: $0, scale: 1) } ?? Image(nsImage: NSImage())
+        }
+        return (0 ..< count).map { Light(color: cell($0, 0), white: cell($0, 1)) }
+    }
 }
 
-/// An Agent Key: a grey cap with a dot of its light in the middle and the same light around it.
-/// `light` is nil for a key with no light on.
+/// The light of one key, to lay over the picture of it.
+struct Lamp: View {
+    var light: Color
+    var color: Image
+    var white: Image
+
+    var body: some View {
+        ZStack {
+            color.renderingMode(.template).resizable().interpolation(.high).foregroundStyle(light)
+            white.renderingMode(.template).resizable().interpolation(.high).foregroundStyle(Color.white)
+        }
+    }
+}
+
+/// An Agent Key on its own. `light` is nil for a key with no light on.
 struct AgentCap: View {
     var light: Color?
-    var label = ""
-    var pulsing = false
-    var pinned = false
-    /// A grey cap with no light to tell: for a picture of the layout.
-    var plain = false
-    /// False for a cap in a list, where the light around it would run into the next row.
-    var glows = true
-    var unit: CGFloat
+    var width: CGFloat
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: unit * 0.17, style: .continuous)
         ZStack {
-            if plain {
-                shape.fill(PadColors.cap).shadow(color: Color.white.opacity(0.16), radius: unit * 0.12)
-                shape.fill(LinearGradient(colors: [Color.white.opacity(0.14), Color.white.opacity(0)], startPoint: .top,
-                                          endPoint: .bottom))
-            } else if let light {
-                shape.fill(PadColors.cap)
-                    .shadow(color: light.opacity(glows ? 0.75 : 0), radius: unit * 0.2)
-                    .shadow(color: Color.white.opacity(glows ? 0.18 : 0), radius: unit * 0.08)
-                    .modifier(Breathing(on: pulsing))
-                shape.fill(LinearGradient(colors: [Color.white.opacity(0.14), Color.white.opacity(0)], startPoint: .top,
-                                          endPoint: .bottom))
-                Circle()
-                    .fill(RadialGradient(colors: [light, light.opacity(0.85), light.opacity(0)], center: .center,
-                                         startRadius: 0, endRadius: unit * 0.24))
-                    .frame(width: unit * 0.5, height: unit * 0.5)
-                    .modifier(Breathing(on: pulsing))
-            } else {
-                shape.fill(PadColors.capOff)
-            }
-            shape.strokeBorder(Color.white.opacity(light == nil && !plain ? 0.07 : 0.28), lineWidth: 1)
-            if !label.isEmpty {
-                Text(label)
-                    .font(.system(size: unit * 0.2, weight: .semibold, design: .rounded))
-                    .foregroundStyle(light == nil && !plain ? Color.white.opacity(0.4) : Color.black.opacity(0.5))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .padding(.leading, unit * 0.12)
-                    .padding(.top, unit * 0.07)
-            }
-            if pinned {
-                Image(systemName: "pin.fill")
-                    .font(.system(size: unit * 0.16, weight: .semibold))
-                    .rotationEffect(.degrees(45))
-                    .foregroundStyle(light == nil ? Color.white.opacity(0.5) : Color.black.opacity(0.5))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                    .padding(unit * 0.09)
-            }
+            PadPictures.key.resizable().interpolation(.high)
+            if let light { Lamp(light: light, color: PadPictures.keyLight.color, white: PadPictures.keyLight.white) }
         }
-        .frame(width: unit, height: unit)
-        .contentShape(shape)
+        .frame(width: width, height: width * PadMap.keyShape)
     }
 }
 
-/// A dark key with a picture of what it does.
+/// A white key on its own, with a picture of what it does.
 struct CommandCap: View {
     var face: KeyFace
-    var unit: CGFloat
-    var width: CGFloat?
+    var width: CGFloat
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: unit * 0.17, style: .continuous)
-        ZStack {
-            shape.fill(PadColors.key)
-            shape.strokeBorder(PadColors.keyEdge, lineWidth: 1)
-            switch face {
-            case let .symbol(name):
-                Image(systemName: name).font(.system(size: unit * 0.36, weight: .regular)).foregroundStyle(Color.white.opacity(0.92))
-            case let .text(text):
-                Text(text)
-                    .font(.system(size: unit * 0.2, weight: .semibold, design: .rounded))
-                    .textCase(.uppercase)
-                    .foregroundStyle(Color.white.opacity(0.92))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .padding(.horizontal, unit * 0.1)
-            case .blank:
-                EmptyView()
+        PadPictures.cap.resizable().interpolation(.high)
+            .frame(width: width, height: width * PadMap.keyShape)
+            .overlay {
+                FaceMark(face: face, size: width * 0.34)
+                    .frame(maxWidth: width * 0.5)
+                    .position(x: width * PadMap.keyFace.x, y: width * PadMap.keyShape * PadMap.keyFace.y)
             }
+    }
+}
+
+/// What is printed on a white key. `size` is the size of the picture.
+private struct FaceMark: View {
+    var face: KeyFace
+    var size: CGFloat
+
+    var body: some View {
+        switch face {
+        case let .symbol(name):
+            Image(systemName: name).font(.system(size: size, weight: .medium)).foregroundStyle(Color.black.opacity(0.82))
+        case let .text(text):
+            Text(text)
+                .font(.system(size: size * 0.6, weight: .semibold, design: .rounded))
+                .textCase(.uppercase)
+                .foregroundStyle(Color.black.opacity(0.82))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+        case .blank:
+            EmptyView()
         }
-        .frame(width: width ?? unit, height: unit)
-        .contentShape(shape)
     }
 }
 

@@ -237,6 +237,20 @@ import Testing
             return nil
         }
         #expect(keys.sorted() == PadControl.keyTitles.keys.sorted())
+        // The picture has a place for every control, inside it, and no two controls share a middle.
+        let places = rows.joined().map(PadDrawing.place)
+        for place in places { #expect(place.width > 0.1 && CGRect(x: 0, y: 0, width: 1, height: 1).contains(place)) }
+        for (index, place) in places.enumerated() {
+            for other in places[(index + 1)...] { #expect(!place.contains(CGPoint(x: other.midX, y: other.midY))) }
+        }
+        #expect(Set(PadMap.faces.keys) == Set(keys))
+        #expect(PadMap.lights.count == 6 && PadMap.agents.count == 6)
+        // This Mac can read the pictures inside the program, and they have the shape the map says.
+        #expect(PadPictures.shape(of: .pad).map { abs($0 - PadMap.padShape) < 0.01 } == true)
+        #expect(PadPictures.shape(of: .key).map { abs($0 - PadMap.keyShape) < 0.02 } == true)
+        #expect(PadPictures.shape(of: .cap).map { abs($0 - PadMap.keyShape) < 0.02 } == true)
+        #expect(PadPictures.shape(of: .padLights).map { abs($0 - 2.0 / 6) < 0.01 } == true)
+        #expect(PadPictures.shape(of: .keyLight).map { abs($0 - 2 * PadMap.keyShape) < 0.02 } == true)
     }
 
     @Test func theBridgesAnswerIsRead() throws {

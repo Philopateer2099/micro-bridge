@@ -62,67 +62,27 @@ struct Chip: View {
     }
 }
 
-/// The pad very small: the mark beside the app's name, and the picture in the app's icon.
+/// The app's icon very small, beside the app's name: six lit keys in a case, like icon/32.png.
 struct PadMark: View {
     var side: CGFloat
 
-    private static let lights: [UInt32?] = [0x304FFE, 0xFF6D00, 0x00E05A, nil, 0xFF0033, 0x304FFE]
+    private static let lights: [[UInt32]] = [[0x4D68FF, 0xFF7A1A, 0x1EFF62], [0xFFFFFF, 0xFF2450, 0x4D68FF]]
 
     var body: some View {
-        let inset = side * 0.075
-        let plate = side - inset * 2
-        let gap = plate * 0.055
-        let edge = plate * 0.115
-        let cell = (plate - edge * 2 - gap * 3) / 4
+        let unit = side / 32
         ZStack {
-            RoundedRectangle(cornerRadius: side * 0.25, style: .continuous)
-                .fill(LinearGradient(colors: [Color(rgb: 0xEEF1F3), Color(rgb: 0xBEC5CA)], startPoint: .top, endPoint: .bottom))
-            RoundedRectangle(cornerRadius: side * 0.19, style: .continuous)
-                .fill(LinearGradient(colors: [Color.white, Color(rgb: 0xE4E8E6)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                .padding(inset)
-            VStack(spacing: gap) {
-                HStack(spacing: gap) {
-                    Circle().fill(LinearGradient(colors: [Color(white: 0.96), Color(white: 0.62)], startPoint: .topLeading,
-                                                 endPoint: .bottomTrailing))
-                        .overlay(Circle().strokeBorder(Color.black.opacity(0.25), lineWidth: max(0.5, side / 180)))
-                        .frame(width: cell, height: cell)
-                    agent(0, cell)
-                    agent(1, cell)
-                    Circle().fill(Color(white: 0.08)).padding(cell * 0.08).frame(width: cell, height: cell)
-                }
-                HStack(spacing: gap) {
-                    ForEach(2 ..< 6, id: \.self) { agent($0, cell) }
-                }
-                HStack(spacing: gap) {
-                    ForEach(0 ..< 4, id: \.self) { _ in key(cell, cell) }
-                }
-                HStack(spacing: gap) {
-                    Circle().fill(Color(white: 0.08)).padding(cell * 0.16).frame(width: cell, height: cell)
-                    key(cell * 2 + gap, cell)
-                    key(cell, cell)
+            RoundedRectangle(cornerRadius: 7 * unit, style: .continuous).fill(Color(rgb: 0xCED3DD))
+            VStack(spacing: 2 * unit) {
+                ForEach(Self.lights, id: \.self) { row in
+                    HStack(spacing: 2 * unit) {
+                        ForEach(row, id: \.self) { rgb in
+                            RoundedRectangle(cornerRadius: 2 * unit, style: .continuous).fill(Color(rgb: rgb))
+                                .frame(width: 8 * unit, height: 8 * unit)
+                        }
+                    }
                 }
             }
         }
         .frame(width: side, height: side)
-    }
-
-    private func agent(_ slot: Int, _ cell: CGFloat) -> some View {
-        let shape = RoundedRectangle(cornerRadius: cell * 0.24, style: .continuous)
-        return ZStack {
-            shape.fill(Color(rgb: 0xD5DAD8))
-            if let rgb = Self.lights[slot] {
-                shape.fill(RadialGradient(colors: [Color(rgb: rgb), Color(rgb: rgb).opacity(0.55)], center: .center,
-                                          startRadius: 0, endRadius: cell * 0.72))
-            }
-        }
-        .frame(width: cell, height: cell)
-    }
-
-    private func key(_ width: CGFloat, _ cell: CGFloat) -> some View {
-        RoundedRectangle(cornerRadius: cell * 0.24, style: .continuous)
-            .fill(Color.white)
-            .overlay(RoundedRectangle(cornerRadius: cell * 0.24, style: .continuous)
-                .strokeBorder(Color.black.opacity(0.16), lineWidth: max(0.5, cell * 0.05)))
-            .frame(width: width, height: cell)
     }
 }

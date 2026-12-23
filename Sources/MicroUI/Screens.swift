@@ -494,7 +494,7 @@ struct SessionLine: View {
 
     private var badge: some View {
         let status = session?.status ?? .off
-        return AgentCap(light: status == .off ? nil : Color(rgb: model.rgb(status)), glows: false, unit: 28)
+        return AgentCap(light: status == .off ? nil : Color(rgb: model.rgb(status)), width: 32)
     }
 }
 
@@ -506,7 +506,7 @@ struct OrcaKeyLine: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            AgentCap(light: light, glows: false, unit: 28)
+            AgentCap(light: light, width: 32)
             VStack(alignment: .leading, spacing: 1) {
                 Text(key.map(model.orcaTitle) ?? "Key \(slot + 1)")
                     .font(.system(size: 13, weight: key == nil ? .regular : .medium))
@@ -617,7 +617,7 @@ struct KeysTab: View {
             Card {
                 SettingRow(title: "Keycap", detail: capDetail(cap)) {
                     HStack(spacing: 10) {
-                        CommandCap(face: model.face(name), unit: 28)
+                        CommandCap(face: model.face(name), width: 32)
                         Text(capName(cap))
                         Button("Change") { state.editKeycap(name, current: cap) }
                     }
@@ -767,17 +767,12 @@ struct LightsTab: View {
                     ForEach(statuses, id: \.self) { status in
                         VStack(spacing: 8) {
                             AgentCap(light: Color(rgb: model.rgb(status)).opacity(0.3 + 0.7 * model.config.lighting.brightness),
-                                     unit: 50)
-                            Text(status.label).font(.system(size: 10.5, weight: .medium)).foregroundStyle(Color.white.opacity(0.6))
-                                .lineLimit(1).frame(width: 82)
+                                     width: 72)
+                            Text(status.label).font(.system(size: 10.5, weight: .medium)).foregroundStyle(.secondary)
+                                .lineLimit(1).frame(width: 90)
                         }
                     }
                 }
-                .padding(.horizontal, 10)
-                .padding(.top, 18)
-                .padding(.bottom, 12)
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(PadColors.body))
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(PadColors.edge))
             }
             Card {
                 Rows(items: statuses) { status in

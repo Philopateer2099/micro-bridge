@@ -16,7 +16,9 @@ public enum MicroApp {
         app.delegate = delegate
         // The bundle is a background app for the daemon's sake; the window asks for a Dock icon.
         app.setActivationPolicy(.regular)
-        app.applicationIconImage = icon(side: 256)
+        if let file = Bundle.main.url(forResource: "AppIcon", withExtension: "icns") {
+            app.applicationIconImage = NSImage(contentsOf: file)
+        }
         app.mainMenu = delegate.menu()
         app.run()
         exit(0)
@@ -28,13 +30,14 @@ public enum MicroApp {
     /// Draws every screen into PNG files in `directory`, without showing a window, for checking
     /// the layout while developing. The sessions are made up, or with `live` they are what the
     /// bridge and the config file say right now.
-    @MainActor public static func snapshot(to directory: String, live: Bool = false, size: CGSize? = nil) throws {
+    @MainActor public static func snapshot(to directory: String, live: Bool = false, size: CGSize? = nil, scale: CGFloat = 1) throws {
         let windowSize = size ?? windowSize
         _ = NSApplication.shared
         try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
         func write(_ name: String, dark: Bool, _ view: some View) throws {
-            let window = NSWindow(contentRect: NSRect(origin: .zero, size: windowSize), styleMask: windowStyle,
-                                  backing: .buffered, defer: false)
+            let window = SnapshotWindow(contentRect: NSRect(origin: .zero, size: windowSize), styleMask: windowStyle,
+                                        backing: .buffered, defer: false)
+            window.sharpness = scale
             window.titlebarAppearsTransparent = true
             window.titleVisibility = .hidden
             window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
@@ -44,7 +47,11 @@ public enum MicroApp {
             window.setContentSize(windowSize)
             host.layoutSubtreeIfNeeded()
             RunLoop.main.run(until: Date().addingTimeInterval(0.5))
-            guard let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
+            guard let bitmap = NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: Int(windowSize.width * scale), pixelsHigh: Int(windowSize.height * scale),
+                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                bytesPerRow: 0, bitsPerPixel: 0) else { return }
+            bitmap.size = windowSize
             host.cacheDisplay(in: host.bounds, to: bitmap)
             // The picture comes in the display's own colors. sRGB reads the same everywhere.
             let portable = bitmap.converting(to: .sRGB, renderingIntent: .default) ?? bitmap
@@ -100,41 +107,14 @@ public enum MicroApp {
         let stopped = BridgeModel(demo: true)
         stopped.showStopped()
         try write("setup-stopped", dark: true, screen(.setup, model: stopped))
-        try writeIcon(to: directory + "/icon.png", side: 512)
-        print("icon.png")
-    }
-
-    /// The app's icon as a PNG file, for the bundle.
-    @MainActor public static func writeIcon(to path: String, side: CGFloat = 1024) throws {
-        let image = icon(side: side)
-        guard let tiff = image.tiffRepresentation, let bitmap = NSBitmapImageRep(data: tiff),
-              let png = bitmap.representation(using: .png, properties: [:]) else { return }
-        try png.write(to: URL(fileURLWithPath: path))
-    }
-
-    @MainActor static func icon(side: CGFloat) -> NSImage {
-        let renderer = ImageRenderer(content: AppIcon(side: side))
-        renderer.scale = 1
-        return renderer.nsImage ?? NSImage(size: NSSize(width: side, height: side))
     }
 }
 
-/// The pad from above with its lights on, over a dark tile.
-struct AppIcon: View {
-    var side: CGFloat
-
-    var body: some View {
-        let tile = side * 0.82
-        ZStack {
-            RoundedRectangle(cornerRadius: tile * 0.225, style: .continuous)
-                .fill(LinearGradient(colors: [Color(rgb: 0x2A2D33), Color(rgb: 0x0B0C0E)], startPoint: .top, endPoint: .bottom))
-            RoundedRectangle(cornerRadius: tile * 0.225, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.14), lineWidth: max(1, side / 256))
-            PadMark(side: tile * 0.74).shadow(color: Color.white.opacity(0.28), radius: tile * 0.06)
-        }
-        .frame(width: tile, height: tile)
-        .frame(width: side, height: side)
-    }
+/// A window that is never shown. It says it is on a display of the sharpness the picture should have,
+/// so text and symbols are drawn that sharp too.
+private final class SnapshotWindow: NSWindow {
+    var sharpness: CGFloat = 1
+    override var backingScaleFactor: CGFloat { sharpness }
 }
 
 @MainActor
